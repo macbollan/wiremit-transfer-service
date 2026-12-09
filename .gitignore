@@ -1,0 +1,22 @@
+# Installed dependencies
+node_modules/
+
+# Local settings and credentials; keep the example configuration
+.env
+.env.*
+!.env.example
+
+# Test output and logs
+coverage/
+*.log
+
+# Local database files
+pgdata/
+*.sqlite
+*.sqlite3
+
+# Editor and operating system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
