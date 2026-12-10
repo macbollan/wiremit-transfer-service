@@ -1,0 +1,13 @@
+{
+  "name": "wiremit-transfer-service",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A small transfer service for the Wiremit Graduate Trainee practical",
+  "type": "commonjs",
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

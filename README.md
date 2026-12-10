@@ -4,11 +4,12 @@ A small transfer service for the Wiremit Graduate Trainee practical. Customers c
 
 ## Current progress
 
-The PostgreSQL schema, sample data, and three reporting queries are implemented. Docker Compose currently starts the database only. The API, fee function, automated application tests, and CI are still to come.
+The PostgreSQL schema, sample data, reporting queries, and JavaScript fee calculation are implemented. The fee calculation has automated unit tests. Docker Compose currently starts the database only; the API, endpoint tests, and CI are still to come.
 
 ## Planned stack
 
 - Node.js and Express, using CommonJS modules.
+- Application setup, helper functions, database access, and routes kept in `server.js`, with tests in `test/`.
 - PostgreSQL, accessed through the `pg` driver and parameterized SQL queries.
 - Node's built-in test runner and Supertest.
 - Docker Compose for the application and database.
@@ -53,6 +54,7 @@ I chose Node.js and Express because they are familiar to me. My focus is a clear
 - Sample records will be fictional. No real customer data or credentials belong in this repository.
 - Authentication is outside the requested scope. Customer IDs supplied in requests are not proof of identity; a production service would need authentication and authorization.
 - Money is stored as exact decimal USD values with two decimal places. Fees are rounded to the nearest cent, with half cents rounded up, and have a $2.00 minimum.
+- The fee function accepts numeric amounts with at most two decimal places. Numeric strings and amounts with extra decimal places are rejected rather than silently converted or rounded.
 - Calendar-month reporting uses UTC. The monthly report includes all statuses and customers with transfers during that month, ordered by total amount descending.
 - "Never sent a transfer" means no transfer records of any status.
 
@@ -104,6 +106,27 @@ The named volume keeps data across restarts. Initialization scripts run only whe
 
 PostgreSQL references: [constraints](https://www.postgresql.org/docs/17/ddl-constraints.html) and the [official Docker image](https://hub.docker.com/_/postgres).
 
+## Run the fee tests
+
+Use Node.js 24 or later. From the repository folder:
+
+```powershell
+npm test
+```
+
+These tests use Node's built-in test runner, so no package installation or running database is needed for this stage. They cover all five examples in the brief, rounding boundaries, conversion to cents, and invalid input.
+
+## Fee calculation
+
+`server.js` currently contains the fee functions. The Express setup, database connection, and routes will be added to the same file. It exports two CommonJS functions so tests can call them directly:
+
+- `amountToCents(amount)` validates the amount and converts it to integer cents.
+- `calculateFee(amount)` calculates 3% in cents, rounds half cents up, applies the 200-cent minimum, and returns the fee in USD.
+
+The conversion reads the decimal digits rather than multiplying a decimal amount by 100. Calculations then use small integer values until the final conversion back to USD. For example, $67.50 becomes 6750 cents; 3% is 202.5 cents, rounded to 203 cents, so the fee is $2.03. This matches the rounding rule in the PostgreSQL constraint.
+
+The original function used 30% instead of 3%, compared the minimum fee instead of assigning it, and rounded to whole dollars. This version fixes those three problems and validates its input.
+
 ## Next steps
 
-Implement and test the JavaScript fee calculation, then build the Express API on top of this database. The database can run independently; the application is not implemented yet.
+Build the Express API on top of the database and reuse the tested fee calculation when creating transfers. The database and fee tests can run independently; the HTTP application is not implemented yet.
