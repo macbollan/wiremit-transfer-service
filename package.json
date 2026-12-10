@@ -5,9 +5,18 @@
   "description": "A small transfer service for the Wiremit Graduate Trainee practical",
   "type": "commonjs",
   "scripts": {
+    "start": "node server.js",
     "test": "node --test"
   },
   "engines": {
     "node": ">=24"
+  },
+  "dependencies": {
+    "dotenv": "^17.4.2",
+    "express": "^5.3.0",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "supertest": "^7.3.2"
   }
 }

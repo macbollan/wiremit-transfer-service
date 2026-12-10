@@ -4,7 +4,7 @@ A small transfer service for the Wiremit Graduate Trainee practical. Customers c
 
 ## Current progress
 
-The PostgreSQL schema, sample data, reporting queries, and JavaScript fee calculation are implemented. The fee calculation has automated unit tests. Docker Compose currently starts the database only; the API, endpoint tests, and CI are still to come.
+The PostgreSQL schema, sample data, reporting queries, fee calculation, and Express health endpoint are implemented. Fee and health tests are included. Docker Compose currently starts the database only; transfer endpoints, the API container, and CI are still to come.
 
 ## Planned stack
 
@@ -106,19 +106,34 @@ The named volume keeps data across restarts. Initialization scripts run only whe
 
 PostgreSQL references: [constraints](https://www.postgresql.org/docs/17/ddl-constraints.html) and the [official Docker image](https://hub.docker.com/_/postgres).
 
-## Run the fee tests
+## Run the API locally
 
-Use Node.js 24 or later. From the repository folder:
+Use Node.js 24 or later. Set up `.env` and start the database as described above. From the repository folder:
+
+```powershell
+npm ci
+npm start
+```
+
+Open `http://localhost:3000/health`. A successful database query returns HTTP 200 with `{"status":"ok"}`. If PostgreSQL cannot be reached, it returns HTTP 503 with `{"error":"Database is unavailable."}`. Connection attempts and health queries have three-second timeouts.
+
+`DB_HOST` defaults to `127.0.0.1`, `DB_PORT` to `5432`, and `PORT` to `3000`. The PostgreSQL database, username, and password come from the same environment variables used by Compose. Existing local `.env` files can keep using those defaults.
+
+Only `/health` is implemented at this stage. Press Ctrl+C in the terminal to stop the API.
+
+## Run the tests
+
+After `npm ci`, run:
 
 ```powershell
 npm test
 ```
 
-These tests use Node's built-in test runner, so no package installation or running database is needed for this stage. They cover all five examples in the brief, rounding boundaries, conversion to cents, and invalid input.
+Tests use Node's built-in test runner and Supertest. The fee tests cover all five examples in the brief, rounding boundaries, conversion to cents, and invalid input. The health tests replace the database query with controlled responses to exercise HTTP 200 and 503, so `npm test` does not require a running database. A live database check can be performed by starting the service and visiting `/health`.
 
 ## Fee calculation
 
-`server.js` currently contains the fee functions. The Express setup, database connection, and routes will be added to the same file. It exports two CommonJS functions so tests can call them directly:
+`server.js` contains the Express setup, database pool, health route, and fee functions. It exports the application and pool for tests, along with these two CommonJS functions:
 
 - `amountToCents(amount)` validates the amount and converts it to integer cents.
 - `calculateFee(amount)` calculates 3% in cents, rounds half cents up, applies the 200-cent minimum, and returns the fee in USD.
@@ -129,4 +144,4 @@ The original function used 30% instead of 3%, compared the minimum fee instead o
 
 ## Next steps
 
-Build the Express API on top of the database and reuse the tested fee calculation when creating transfers. The database and fee tests can run independently; the HTTP application is not implemented yet.
+Add the transfer endpoints and their tests, reusing the fee calculation when creating transfers. Then add the API container and CI workflow.
