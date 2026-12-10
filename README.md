@@ -4,9 +4,9 @@ A small transfer service for the Wiremit Graduate Trainee practical. Customers c
 
 ## Current progress
 
-The PostgreSQL schema, sample data, reports, fee calculation, and all five API endpoints are implemented. Unit/request tests and a PostgreSQL integration suite are included. Docker Compose currently starts the database only; the API container and CI are still to come.
+The database, reports, fee calculation, and all five API endpoints are implemented. Docker Compose runs the API and PostgreSQL together. Unit/request tests, PostgreSQL integration tests, and a GitHub Actions workflow are included. A web interface is not implemented yet.
 
-## Planned stack
+## Stack
 
 - Node.js and Express, using CommonJS modules.
 - Application setup, helper functions, database access, and routes kept in `server.js`, with tests in `test/`.
@@ -62,17 +62,44 @@ Request IDs and amounts must be JSON numbers. IDs must be positive integers that
 - Calendar-month reporting uses UTC. The monthly report includes all statuses and customers with transfers during that month, ordered by total amount descending.
 - "Never sent a transfer" means no transfer records of any status.
 
-## Run the database
+## Start everything with Docker
 
 Install Docker Desktop with the WSL 2 backend and leave its engine running. PostgreSQL does not need a separate installation.
 
-From the repository folder in PowerShell:
+From the repository folder in PowerShell, create `.env` if you do not have one yet. Keep an existing `.env`:
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-Edit `.env` and replace the example password with a local development password. This file is ignored by Git. Then start PostgreSQL:
+Edit `.env` and replace the example password with a local development password. This file is ignored by Git and excluded from the Docker build context.
+
+Stop any API process started with `npm start` so port 3000 is available. Then build and start both services:
+
+```powershell
+docker compose up --build -d --wait
+```
+
+Open `http://localhost:3000/health`. The API waits for PostgreSQL's health check before starting. Both services have health checks, and `--wait` waits for them to become healthy. No local Node.js or PostgreSQL installation is needed for this Docker path.
+
+The first run downloads the base images and installs application dependencies, so it takes longer. Later builds reuse unchanged dependency layers. `Dockerfile` uses Node.js 24, installs production dependencies from the lockfile, and runs the API as the non-root `node` user.
+
+Inside the Compose network, the API reaches PostgreSQL using the service name `db`, on port 5432. On your computer, the defaults are API port 3000 and database port 5432. Change `PORT` or `DB_PORT` in `.env` if those host ports are in use; the internal ports stay the same.
+
+Check status or read logs:
+
+```powershell
+docker compose ps
+docker compose logs api
+```
+
+Stop and remove the containers while keeping database data:
+
+```powershell
+docker compose down
+```
+
+To run only PostgreSQL while developing with `npm start`:
 
 ```powershell
 docker compose up -d --wait db
@@ -112,7 +139,7 @@ PostgreSQL references: [constraints](https://www.postgresql.org/docs/17/ddl-cons
 
 ## Run the API locally
 
-Use Node.js 24 or later. Set up `.env` and start the database as described above. From the repository folder:
+Use Node.js 24 or later. Set up `.env` and start only the database as described above. If the API container is running, first stop it with `docker compose stop api`. From the repository folder:
 
 ```powershell
 npm ci
@@ -158,6 +185,12 @@ npm run test:integration
 
 This suite creates a uniquely named temporary database using the configured PostgreSQL connection, loads `schema.sql` and `seed.sql`, and removes that database in its cleanup step. The database user needs permission to create databases; the local Docker setup provides this. Development records are not changed. Integration checks include exact fees and totals, rejected transfers leaving no records, ordering, filters, and two simultaneous cancellation requests.
 
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every push and pull request. It sets up Node.js 24, runs `npm ci` and the unit/request tests, then builds and starts the same Docker Compose services used locally. After both services are healthy, it runs the PostgreSQL integration suite. It shows service logs on failure and removes the CI containers and volumes afterward. CI credentials belong only to that disposable stack; no GitHub secrets or real credentials are required.
+
+After pushing, open the repository's Actions tab to see the workflow result. A successful local test run does not replace checking that GitHub's run passes.
+
 ## Fee calculation
 
 `server.js` contains the Express setup, database pool, routes, and fee functions. It exports the application and pool for tests, along with these two CommonJS functions:
@@ -171,4 +204,4 @@ The original function used 30% instead of 3%, compared the minimum fee instead o
 
 ## Next steps
 
-Add the API container and CI workflow, then consider a small EJS demo page within the time budget. Before submission, verify startup from scratch and prepare the presentation walkthrough.
+If time remains, add a small EJS demo page. Before submission, finish the presentation walkthrough and review the assumptions. With more time, I would add authentication and authorization, idempotency for retried creation requests, and pagination for customer history.
