@@ -4,7 +4,7 @@ A small transfer service for the Wiremit Graduate Trainee practical. Customers c
 
 ## Current progress
 
-This first commit records the scope and implementation plan. The application, database, tests, and Docker setup have not been implemented yet. Startup and test instructions will be added when those steps are working.
+The PostgreSQL schema, sample data, and three reporting queries are implemented. Docker Compose currently starts the database only. The API, fee function, automated application tests, and CI are still to come.
 
 ## Planned stack
 
@@ -52,8 +52,58 @@ I chose Node.js and Express because they are familiar to me. My focus is a clear
 - This is a demonstration service. It records transfers without moving real money.
 - Sample records will be fictional. No real customer data or credentials belong in this repository.
 - Authentication is outside the requested scope. Customer IDs supplied in requests are not proof of identity; a production service would need authentication and authorization.
-- Rounding and reporting assumptions will be documented alongside the implementation.
+- Money is stored as exact decimal USD values with two decimal places. Fees are rounded to the nearest cent, with half cents rounded up, and have a $2.00 minimum.
+- Calendar-month reporting uses UTC. The monthly report includes all statuses and customers with transfers during that month, ordered by total amount descending.
+- "Never sent a transfer" means no transfer records of any status.
+
+## Run the database
+
+Install Docker Desktop with the WSL 2 backend and leave its engine running. PostgreSQL does not need a separate installation.
+
+From the repository folder in PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Edit `.env` and replace the example password with a local development password. This file is ignored by Git. Then start PostgreSQL:
+
+```powershell
+docker compose up -d --wait db
+```
+
+On the first startup, PostgreSQL loads `schema.sql` and then `seed.sql`. The seed contains 3 fictional customers, 4 recipients, and 10 transfers covering all four statuses. Dates are relative to startup so the reports remain useful.
+
+Run all three reports:
+
+```powershell
+docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -f /reports/queries.sql'
+```
+
+Open an interactive SQL prompt:
+
+```powershell
+docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
+
+Type `\q` to leave the SQL prompt. Stop the database while keeping its data:
+
+```powershell
+docker compose stop db
+```
+
+The named volume keeps data across restarts. Initialization scripts run only when that volume is empty; editing a script does not update an existing database automatically. We will add schema changes deliberately as the service develops.
+
+## Database decisions
+
+- Identity primary keys give each record an automatically generated integer ID.
+- Foreign keys prevent transfers from pointing to missing customers or recipients. A combined recipient/customer foreign key also prevents sending to another customer's recipient.
+- `NUMERIC(12, 2)` stores money exactly, avoiding floating-point storage errors.
+- Database checks enforce the amount range, fee, total, and allowed statuses even when SQL is run directly.
+- `TIMESTAMPTZ` stores an unambiguous point in time. Indexes support customer history and the pending-transfer report.
+
+PostgreSQL references: [constraints](https://www.postgresql.org/docs/17/ddl-constraints.html) and the [official Docker image](https://hub.docker.com/_/postgres).
 
 ## Next steps
 
-The next implementation step is the PostgreSQL schema, sample data, and reporting queries. Remaining work is listed above; this repository is not runnable yet.
+Implement and test the JavaScript fee calculation, then build the Express API on top of this database. The database can run independently; the application is not implemented yet.
