@@ -1,9 +1,13 @@
 const express = require("express");
 const { Pool } = require("pg");
+const path = require("path");
 require("dotenv").config({ quiet: true });
 
 const app = express();
 app.use(express.json());
+app.set("view engine", "ejs");
+app.set("views", path.join(__dirname, "views"));
+app.use(express.static(path.join(__dirname, "public")));
 const transferStatuses = ["PENDING", "PAID", "FAILED", "CANCELLED"];
 
 // Reuse database connections instead of opening a new one for every request.
@@ -61,6 +65,13 @@ function parseId(value) {
     const id = Number(value);
     return isValidId(id) ? id : null;
 }
+
+// EJS supplies the saved customers and recipients; browser actions use the API.
+app.get("/", async (req, res) => {
+    const customers = await pool.query("SELECT id, name FROM customers ORDER BY id");
+    const recipients = await pool.query("SELECT id, customer_id, name FROM recipients ORDER BY id");
+    res.render("index", { customers: customers.rows, recipients: recipients.rows });
+});
 
 // Health check: the API is ready only when the database responds.
 app.get("/health", async (req, res) => {

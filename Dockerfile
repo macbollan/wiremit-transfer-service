@@ -8,6 +8,8 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 
 COPY --chown=node:node server.js ./
+COPY --chown=node:node views ./views
+COPY --chown=node:node public ./public
 
 USER node
 EXPOSE 3000

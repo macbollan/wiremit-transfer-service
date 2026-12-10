@@ -4,7 +4,7 @@ A small transfer service for the Wiremit Graduate Trainee practical. Customers c
 
 ## Current progress
 
-The database, reports, fee calculation, and all five API endpoints are implemented. Docker Compose runs the API and PostgreSQL together. Unit/request tests, PostgreSQL integration tests, and a GitHub Actions workflow are included. A web interface is not implemented yet.
+The database, reports, fee calculation, all five API endpoints, and a small EJS interface are implemented. Docker Compose runs the API and PostgreSQL together. Unit/request tests, PostgreSQL integration tests, and a GitHub Actions workflow are included.
 
 ## Stack
 
@@ -14,9 +14,9 @@ The database, reports, fee calculation, and all five API endpoints are implement
 - Node's built-in test runner and Supertest.
 - Docker Compose for the application and database.
 - GitHub Actions to run the tests on pushes.
-- A small EJS interface if time remains after the required tasks work.
+- EJS templates, local CSS, and plain browser JavaScript for the demo interface.
 
-I chose Node.js and Express because they are familiar to me. My focus is a clear, tested API, with a simple web interface if time allows.
+I chose Node.js, Express, and EJS because they are familiar to me. My focus is a clear, tested API, with a small web interface to make the transfer flow easy to demonstrate.
 
 ## Transfer rules
 
@@ -80,7 +80,7 @@ Stop any API process started with `npm start` so port 3000 is available. Then bu
 docker compose up --build -d --wait
 ```
 
-Open `http://localhost:3000/health`. The API waits for PostgreSQL's health check before starting. Both services have health checks, and `--wait` waits for them to become healthy. No local Node.js or PostgreSQL installation is needed for this Docker path.
+Open `http://localhost:3000` for the web page, or `/health` for the health response. The API waits for PostgreSQL's health check before starting. Both services have health checks, and `--wait` waits for them to become healthy. No local Node.js or PostgreSQL installation is needed for this Docker path.
 
 The first run downloads the base images and installs application dependencies, so it takes longer. Later builds reuse unchanged dependency layers. `Dockerfile` uses Node.js 24, installs production dependencies from the lockfile, and runs the API as the non-root `node` user.
 
@@ -152,7 +152,17 @@ Open `http://localhost:3000/health`. A successful database query returns HTTP 20
 
 Press Ctrl+C in the terminal to stop the API. After changing `server.js`, restart the process to load the changes.
 
-## Try a transfer
+## Use the web page
+
+At `http://localhost:3000`, choose a customer. The recipient dropdown shows only that customer's saved recipients. Enter an amount and choose **Create transfer**. The page shows the saved total and refreshes the history.
+
+Use the status filter to narrow the history, **Refresh** to reload it, or **Cancel** on a pending transfer. To demonstrate validation, try an amount of `5`; the API's error message appears on the page. Customers with no transfers get an empty-history message.
+
+The browser's fee estimate is a preview; the API calculates the authoritative fee and total. The page renders names with EJS escaping, and browser-created table cells use `textContent`. CSS and JavaScript are served locally, without a frontend framework or external CDN.
+
+`server.js` contains the page route and database queries. `views/index.ejs` contains the HTML, `public/styles.css` the styling, and `public/app.js` the browser events and API calls.
+
+## Try a transfer from PowerShell
 
 With the service running, open a second PowerShell terminal:
 
@@ -204,4 +214,4 @@ The original function used 30% instead of 3%, compared the minimum fee instead o
 
 ## Next steps
 
-If time remains, add a small EJS demo page. Before submission, finish the presentation walkthrough and review the assumptions. With more time, I would add authentication and authorization, idempotency for retried creation requests, and pagination for customer history.
+Before submission, finish the presentation walkthrough and review the assumptions. With more time, I would add authentication and authorization, idempotency for retried creation requests, and pagination for customer history.

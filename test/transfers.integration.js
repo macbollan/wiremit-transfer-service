@@ -34,6 +34,15 @@ test("transfer endpoints work against PostgreSQL", async (t) => {
             await pool.query(sql);
         }
 
+        await t.test("renders the EJS page with saved people and serves its local assets", async () => {
+            const page = await request(app).get("/");
+            assert.equal(page.status, 200);
+            assert.ok(page.text.includes("Alex Moyo"));
+            assert.ok(page.text.includes("Robin Moyo"));
+            assert.equal((await request(app).get("/styles.css")).status, 200);
+            assert.equal((await request(app).get("/app.js")).status, 200);
+        });
+
         let createdTransfer;
         for (const [amount, fee, total] of [
             [10, "2.00", "12.00"],
