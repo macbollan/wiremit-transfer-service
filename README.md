@@ -4,7 +4,7 @@ A small transfer service for the Wiremit Graduate Trainee practical. Customers c
 
 ## Current progress
 
-The PostgreSQL schema, sample data, reporting queries, fee calculation, and Express health endpoint are implemented. Fee and health tests are included. Docker Compose currently starts the database only; transfer endpoints, the API container, and CI are still to come.
+The PostgreSQL schema, sample data, reports, fee calculation, and all five API endpoints are implemented. Unit/request tests and a PostgreSQL integration suite are included. Docker Compose currently starts the database only; the API container and CI are still to come.
 
 ## Planned stack
 
@@ -38,7 +38,7 @@ I chose Node.js and Express because they are familiar to me. My focus is a clear
 5. Add an EJS demo page if time permits.
 6. Verify startup from a clean database and finish the README and demo notes.
 
-## API to implement
+## API
 
 | Method | Path | Purpose |
 | --- | --- | --- |
@@ -47,6 +47,10 @@ I chose Node.js and Express because they are familiar to me. My focus is a clear
 | GET | `/transfers/:id` | Retrieve a transfer. |
 | PATCH | `/transfers/:id/cancel` | Cancel a pending transfer. |
 | GET | `/customers/:id/transfers` | List transfers newest first, with an optional status filter. |
+
+Creation returns HTTP 201. Invalid input returns 400, missing transfers return 404, and cancelling a transfer that is not `PENDING` returns 409. Customer history returns 404 for an unknown customer, or an empty array for an existing customer with no matching transfers. Status filters are case-sensitive.
+
+Request IDs and amounts must be JSON numbers. IDs must be positive integers that fit PostgreSQL's `INTEGER` type. Transfer responses use database field names such as `customer_id` and `created_at`. Money values are returned as decimal strings, such as `"100.00"`, preserving PostgreSQL's exact representation. Timestamps use ISO 8601.
 
 ## Scope and assumptions
 
@@ -119,7 +123,22 @@ Open `http://localhost:3000/health`. A successful database query returns HTTP 20
 
 `DB_HOST` defaults to `127.0.0.1`, `DB_PORT` to `5432`, and `PORT` to `3000`. The PostgreSQL database, username, and password come from the same environment variables used by Compose. Existing local `.env` files can keep using those defaults.
 
-Only `/health` is implemented at this stage. Press Ctrl+C in the terminal to stop the API.
+Press Ctrl+C in the terminal to stop the API. After changing `server.js`, restart the process to load the changes.
+
+## Try a transfer
+
+With the service running, open a second PowerShell terminal:
+
+```powershell
+$transfer = Invoke-RestMethod -Method Post -Uri 'http://localhost:3000/transfers' -ContentType 'application/json' -Body '{"customerId":1,"recipientId":1,"amount":100}'
+$transfer
+
+Invoke-RestMethod -Uri "http://localhost:3000/transfers/$($transfer.id)"
+Invoke-RestMethod -Method Patch -Uri "http://localhost:3000/transfers/$($transfer.id)/cancel"
+Invoke-RestMethod -Uri 'http://localhost:3000/customers/1/transfers?status=CANCELLED'
+```
+
+The new transfer has a $3.00 fee, a $103.00 total, and starts as `PENDING`. The cancellation changes it to `CANCELLED`; trying to cancel it again returns 409. The server calculates the fee, total, and initial status itself, ignoring any client-supplied values for those fields.
 
 ## Run the tests
 
@@ -129,11 +148,19 @@ After `npm ci`, run:
 npm test
 ```
 
-Tests use Node's built-in test runner and Supertest. The fee tests cover all five examples in the brief, rounding boundaries, conversion to cents, and invalid input. The health tests replace the database query with controlled responses to exercise HTTP 200 and 503, so `npm test` does not require a running database. A live database check can be performed by starting the service and visiting `/health`.
+Tests use Node's built-in test runner and Supertest. `npm test` covers fees and HTTP responses using controlled database results, so it does not need a running database. Coverage includes invalid amounts and IDs, ownership rejection, malformed JSON, missing records, status filters, cancellation conflicts, and database failures.
+
+To test the real SQL and persistence, start PostgreSQL and run:
+
+```powershell
+npm run test:integration
+```
+
+This suite creates a uniquely named temporary database using the configured PostgreSQL connection, loads `schema.sql` and `seed.sql`, and removes that database in its cleanup step. The database user needs permission to create databases; the local Docker setup provides this. Development records are not changed. Integration checks include exact fees and totals, rejected transfers leaving no records, ordering, filters, and two simultaneous cancellation requests.
 
 ## Fee calculation
 
-`server.js` contains the Express setup, database pool, health route, and fee functions. It exports the application and pool for tests, along with these two CommonJS functions:
+`server.js` contains the Express setup, database pool, routes, and fee functions. It exports the application and pool for tests, along with these two CommonJS functions:
 
 - `amountToCents(amount)` validates the amount and converts it to integer cents.
 - `calculateFee(amount)` calculates 3% in cents, rounds half cents up, applies the 200-cent minimum, and returns the fee in USD.
@@ -144,4 +171,4 @@ The original function used 30% instead of 3%, compared the minimum fee instead o
 
 ## Next steps
 
-Add the transfer endpoints and their tests, reusing the fee calculation when creating transfers. Then add the API container and CI workflow.
+Add the API container and CI workflow, then consider a small EJS demo page within the time budget. Before submission, verify startup from scratch and prepare the presentation walkthrough.
